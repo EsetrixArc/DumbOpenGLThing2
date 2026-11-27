@@ -13,9 +13,10 @@ struct CameraState {
     glm::vec3 pos;
     glm::vec3 Front;
 
-    float MoveSpeed = 8.f;
-    float velY      = 0.f;
-    bool  onGround  = false;
+    float MoveSpeed  = 8.f;
+    float velY       = 0.f;
+    bool  onGround   = false;
+    bool  editorMode = false;
 
     void Move(glm::vec3 direct, float dt) {
         if (glm::length(direct) < 0.001f) return;

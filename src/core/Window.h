@@ -19,7 +19,8 @@ public:
     glm::vec2  getWindowSize() { return glm::vec2(width, height); }
     void       SwapBuffers()   { glfwSwapBuffers(window); }
     bool       shouldClose()   { return glfwWindowShouldClose(window); }
-    bool       getKeyPressed(int key) { return glfwGetKey(window, key); }
+    bool          getKeyPressed(int key) { return glfwGetKey(window, key); }
+    GLFWwindow*   getHandle()            { return window; }
     void pass1();
     void pass2();
 };

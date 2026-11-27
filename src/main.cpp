@@ -2,14 +2,20 @@
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 
+#include <imgui.h>
+#include <imgui_impl_glfw.h>
+#include <imgui_impl_opengl3.h>
+
 #include <Camera.h>
 #include <Logger.h>
 #include <Shaders.h>
 #include <Window.h>
 #include <Physics.h>
 #include <Skybox.h>
+#include <Editor.h>
 #include <Model/MeshUtils.h>
 #include <Renderer/Renderer.h>
+#include <globals.h>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -24,6 +30,8 @@ float deltaTime = 0.f;
 static const float JUMP_SPEED = 7.f;
 
 void processInput(Window& window) {
+    if (Camera.editorMode) return;
+
     float vel = Camera.MoveSpeed * deltaTime;
 
     // Flat front: horizontal movement regardless of pitch
@@ -46,7 +54,6 @@ void processInput(Window& window) {
 int run() {
     Logger logger("GAME");
     std::map<std::string, Mesh>   Meshes;
-    std::map<std::string, Object> Objects;
 
     Window window(1280, 720, "Horizon");
     if (window.getError() != 0) return 1;
@@ -155,6 +162,64 @@ int run() {
     Camera.pos   = glm::vec3(0.f, 1.8f, 8.f);
     Camera.Front = glm::normalize(glm::vec3(0.f, -0.05f, -1.f));
 
+    // ImGui
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui_ImplGlfw_InitForOpenGL(window.getHandle(), true);
+    ImGui_ImplOpenGL3_Init("#version 460");
+
+    {
+        ImGuiStyle& s = ImGui::GetStyle();
+        s.WindowRounding    = 8.f;
+        s.FrameRounding     = 5.f;
+        s.GrabRounding      = 5.f;
+        s.PopupRounding     = 5.f;
+        s.ScrollbarRounding = 5.f;
+        s.WindowPadding     = ImVec2(14, 12);
+        s.FramePadding      = ImVec2(8,  4);
+        s.ItemSpacing       = ImVec2(8,  6);
+        s.WindowBorderSize  = 1.f;
+        s.FrameBorderSize   = 0.f;
+        s.ScrollbarSize     = 10.f;
+        s.GrabMinSize       = 8.f;
+        s.SeparatorTextBorderSize = 1.f;
+
+        ImVec4* c = s.Colors;
+        c[ImGuiCol_Text]             = ImVec4(0.90f, 0.91f, 0.95f, 1.00f);
+        c[ImGuiCol_TextDisabled]     = ImVec4(0.42f, 0.44f, 0.52f, 1.00f);
+        c[ImGuiCol_WindowBg]         = ImVec4(0.09f, 0.10f, 0.14f, 0.94f);
+        c[ImGuiCol_ChildBg]          = ImVec4(0.07f, 0.08f, 0.11f, 1.00f);
+        c[ImGuiCol_PopupBg]          = ImVec4(0.09f, 0.10f, 0.14f, 0.96f);
+        c[ImGuiCol_Border]           = ImVec4(0.26f, 0.28f, 0.38f, 0.55f);
+        c[ImGuiCol_FrameBg]          = ImVec4(0.14f, 0.15f, 0.21f, 1.00f);
+        c[ImGuiCol_FrameBgHovered]   = ImVec4(0.20f, 0.22f, 0.31f, 1.00f);
+        c[ImGuiCol_FrameBgActive]    = ImVec4(0.26f, 0.28f, 0.40f, 1.00f);
+        c[ImGuiCol_TitleBg]          = ImVec4(0.07f, 0.08f, 0.11f, 1.00f);
+        c[ImGuiCol_TitleBgActive]    = ImVec4(0.11f, 0.13f, 0.20f, 1.00f);
+        c[ImGuiCol_ScrollbarBg]      = ImVec4(0.09f, 0.10f, 0.14f, 1.00f);
+        c[ImGuiCol_ScrollbarGrab]    = ImVec4(0.28f, 0.30f, 0.42f, 1.00f);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.38f, 0.40f, 0.55f, 1.00f);
+        c[ImGuiCol_ScrollbarGrabActive]  = ImVec4(0.48f, 0.50f, 0.68f, 1.00f);
+        c[ImGuiCol_SliderGrab]       = ImVec4(0.48f, 0.54f, 0.80f, 1.00f);
+        c[ImGuiCol_SliderGrabActive] = ImVec4(0.62f, 0.68f, 0.95f, 1.00f);
+        c[ImGuiCol_Button]           = ImVec4(0.22f, 0.26f, 0.46f, 1.00f);
+        c[ImGuiCol_ButtonHovered]    = ImVec4(0.32f, 0.38f, 0.62f, 1.00f);
+        c[ImGuiCol_ButtonActive]     = ImVec4(0.18f, 0.22f, 0.38f, 1.00f);
+        c[ImGuiCol_Header]           = ImVec4(0.22f, 0.26f, 0.46f, 0.65f);
+        c[ImGuiCol_HeaderHovered]    = ImVec4(0.32f, 0.38f, 0.62f, 0.80f);
+        c[ImGuiCol_HeaderActive]     = ImVec4(0.18f, 0.22f, 0.38f, 1.00f);
+        c[ImGuiCol_Separator]        = ImVec4(0.26f, 0.28f, 0.38f, 0.60f);
+        c[ImGuiCol_SeparatorHovered] = ImVec4(0.48f, 0.54f, 0.80f, 0.80f);
+        c[ImGuiCol_SeparatorActive]  = ImVec4(0.62f, 0.68f, 0.95f, 1.00f);
+        c[ImGuiCol_ResizeGrip]       = ImVec4(0.22f, 0.26f, 0.46f, 0.40f);
+        c[ImGuiCol_ResizeGripHovered]= ImVec4(0.32f, 0.38f, 0.62f, 0.70f);
+        c[ImGuiCol_ResizeGripActive] = ImVec4(0.48f, 0.54f, 0.80f, 1.00f);
+        c[ImGuiCol_CheckMark]        = ImVec4(0.62f, 0.68f, 0.95f, 1.00f);
+        c[ImGuiCol_Tab]              = ImVec4(0.14f, 0.15f, 0.22f, 1.00f);
+        c[ImGuiCol_TabHovered]       = ImVec4(0.32f, 0.38f, 0.62f, 1.00f);
+        c[ImGuiCol_TabSelected]      = ImVec4(0.22f, 0.26f, 0.46f, 1.00f);
+    }
+
     logger.Debug("Starting main loop\n");
     float lastTime = 0.f;
 
@@ -188,11 +253,27 @@ int run() {
         glUniform1i(glGetUniformLocation(shaderProgram, "uShadowMap"),  0);
         for (auto& o : Objects) render(shaderProgram, o.second);
 
+        if (Camera.editorMode) {
+            ImGui_ImplOpenGL3_NewFrame();
+            ImGui_ImplGlfw_NewFrame();
+            ImGui::NewFrame();
+
+            renderEditor(Meshes);
+
+            ImGui::Render();
+            ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        }
+
         window.SwapBuffers();
         glfwPollEvents();
     }
 
     logger.Debug("Goodbye!\n");
+
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
+
     glDeleteProgram(shaderProgram);
     glDeleteProgram(depthProgram);
     destroySkybox(skybox);

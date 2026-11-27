@@ -7,11 +7,13 @@ static GLuint shadowFBO, shadowTex;
 
 namespace {
     void CursorCallback(GLFWwindow*, double xpos, double ypos) {
+        // Always track position so there's no jump when leaving editor mode
         float diffX = (float)(xpos - Camera.MouseX);
         float diffY = (float)(Camera.MouseY - ypos);
-
         Camera.MouseX = xpos;
         Camera.MouseY = ypos;
+
+        if (Camera.editorMode) return;
 
         Camera.yaw   += diffX * Camera.sensitivity;
         Camera.pitch += diffY * Camera.sensitivity;
@@ -74,6 +76,11 @@ Window::Window(int w, int h, const std::string& t) : logger("Window") {
         [](GLFWwindow* w, int key, int, int action, int) {
             if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
                 glfwSetWindowShouldClose(w, GL_TRUE);
+            if (key == GLFW_KEY_TAB && action == GLFW_PRESS) {
+                Camera.editorMode = !Camera.editorMode;
+                glfwSetInputMode(w, GLFW_CURSOR,
+                    Camera.editorMode ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
+            }
         }
     );
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
